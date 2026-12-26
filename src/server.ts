@@ -7,6 +7,7 @@ import {z} from "zod";
 import {DatabaseStore} from "./database.js";
 import {MemoryStore,type Store} from "./domain.js";
 import {scenarios} from "./agent.js";
+import {initOperations,registerOperations} from "./operations.js";
 
 if(existsSync(".env"))process.loadEnvFile(".env");
 const app=Fastify({logger:true,bodyLimit:16384});
@@ -26,6 +27,11 @@ if(process.env.DEMO_MEMORY==="true"){
   syncTimer=setInterval(sync,15000);syncTimer.unref();
 }
 const uuid=z.string().uuid();
+if(process.env.OPERATIONS_ENABLED==="true"){
+  if(!database)throw new Error("Operations require PostgreSQL");
+  await initOperations(database.pool);
+  registerOperations(app,database.pool);
+}
 const runParam=z.object({runId:uuid});
 const inputSchema=z.object({kind:z.enum(["key","text","no_answer"]),value:z.string().max(2000)});
 app.setErrorHandler((error,_req,reply)=>{
@@ -36,7 +42,8 @@ app.setErrorHandler((error,_req,reply)=>{
 });
 app.get("/api/health",async()=>({
   status:"ok",mode:store instanceof MemoryStore?"memory":"database",
-  documentSync:database?.documentSync??"not_applicable"
+  documentSync:database?.documentSync??"not_applicable",
+  operationsEnabled:process.env.OPERATIONS_ENABLED==="true"
 }));
 app.get("/api/scenarios",async()=>scenarios.map(({id,title,description})=>({id,title,description})));
 app.post("/api/runs",async()=>store.create());

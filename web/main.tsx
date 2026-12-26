@@ -1,5 +1,6 @@
 import React, {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
+import {Operations} from "./operations";
 import "./style.css";
 
 type Customer={id:string;name:string;language:string;optedOut:boolean};
@@ -61,10 +62,11 @@ function App(){
   const [ready,setReady]=useState(false);
   const [tech,setTech]=useState("all");
   const [syncStatus,setSyncStatus]=useState("pending");
+  const [operationsEnabled,setOperationsEnabled]=useState(false);
   useEffect(()=>{
     let active=true;
-    const refresh=()=>api<{documentSync:string}>("/health")
-      .then(h=>{if(active)setSyncStatus(h.documentSync)})
+    const refresh=()=>api<{documentSync:string;operationsEnabled:boolean}>("/health")
+      .then(h=>{if(active){setSyncStatus(h.documentSync);setOperationsEnabled(h.operationsEnabled)}})
       .catch(()=>{if(active)setSyncStatus("unknown")});
     void refresh();
     const timer=setInterval(()=>void refresh(),15000);
@@ -122,7 +124,8 @@ function App(){
       </div>
     </aside>
     <main>
-      <header className="topbar"><div><span className="crumb">Workspace</span><span className="slash">/</span><strong>{page}</strong></div><div className="online"><i/> Demo environment</div></header>
+      <header className="topbar"><div><span className="crumb">Workspace</span><span className="slash">/</span><strong>{page}</strong></div><div className="online"><i/> Demo environment</div>
+        {operationsEnabled&&<a href="/?workspace=operations">Booking operations</a>}</header>
       <div className="content">
         {error&&<div className="error" role="alert">{error} <button onClick={()=>setError("")}>Dismiss</button></div>}
         {!ready&&!error&&<div className="panel">Loading workspace…</div>}
@@ -184,4 +187,6 @@ function Inspector({result}:{result:Result}){
     <div><h3>Extracted JSON</h3><pre>{JSON.stringify(s.details,null,2)}</pre></div></div>
   </section>
 }
-createRoot(document.getElementById("root")!).render(<App/>);
+createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(window.location.search).get("workspace")==="operations"?<Operations/>:<App/>
+);

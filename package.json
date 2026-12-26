@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
+    "call": "tsx scripts/call.ts",
     "examples": "tsx scripts/export-examples.ts",
     "traces": "tsx scripts/traces.ts"
   },

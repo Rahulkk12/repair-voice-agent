@@ -65,6 +65,11 @@ The browser can read replies aloud and may offer speech recognition. Recognition
 
 ## Data ownership
 
+The separate [booking operations workspace](docs/operations.md) supports
+persistent appointments and a browser voice guide. It is disabled by default
+and intended for local evaluation. The Exotel adapter can submit calls to an
+existing flow, but the live conversational audio bridge remains unimplemented.
+
 PostgreSQL stores customers, technicians, visits, waiting-list positions, call responses, sessions and final schedules. Transactions lock the demo workspace while allocating slots. A unique constraint on run, technician and slot prevents duplicate allocation. Fixed slots do not overlap.
 
 MongoDB stores conversation documents, extracted JSON and decision history. Documents vary by turn and are convenient to inspect as a single conversation. The PostgreSQL outbox records pending document writes. A background flush retries delivery, and revision numbers prevent older writes from replacing newer documents.
