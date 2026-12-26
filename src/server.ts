@@ -11,14 +11,19 @@ import {scenarios} from "./agent.js";
 if(existsSync(".env"))process.loadEnvFile(".env");
 const app=Fastify({logger:true,bodyLimit:16384});
 let store:Store;
+let database:DatabaseStore|undefined;
+let syncTimer:ReturnType<typeof setInterval>|undefined;
 if(process.env.DEMO_MEMORY==="true"){
   if(process.env.RENDER)throw new Error("Hosted deployment requires databases");
   store=new MemoryStore();
 }else{
   if(!process.env.DATABASE_URL||!process.env.MONGODB_URL)throw new Error("DATABASE_URL and MONGODB_URL are required");
   const db=new DatabaseStore(process.env.DATABASE_URL,process.env.MONGODB_URL,process.env.MONGODB_DB||"repair_voice");
-  await db.init();store=db;
-  const timer=setInterval(()=>void db.flush().catch(e=>app.log.error(e)),15000);timer.unref();
+  await db.init();store=db;database=db;
+  // PostgreSQL owns the workflow and durable outbox. Document sync is independent.
+  const sync=()=>void db.flush().catch(()=>app.log.warn("Document sync unavailable; pending entries retained"));
+  sync();
+  syncTimer=setInterval(sync,15000);syncTimer.unref();
 }
 const uuid=z.string().uuid();
 const runParam=z.object({runId:uuid});
@@ -29,7 +34,10 @@ app.setErrorHandler((error,_req,reply)=>{
   if(error instanceof Error && known.test(error.message))return reply.code(400).send({error:error.message});
   app.log.error(error);return reply.code(500).send({error:"The operation could not be completed. Please try again."});
 });
-app.get("/api/health",async()=>({status:"ok",mode:store instanceof MemoryStore?"memory":"database"}));
+app.get("/api/health",async()=>({
+  status:"ok",mode:store instanceof MemoryStore?"memory":"database",
+  documentSync:database?.documentSync??"not_applicable"
+}));
 app.get("/api/scenarios",async()=>scenarios.map(({id,title,description})=>({id,title,description})));
 app.post("/api/runs",async()=>store.create());
 app.get("/api/runs/:runId",async(req,reply)=>{
@@ -64,6 +72,6 @@ app.post("/api/scenarios/:id/run",async req=>{
   return {session,snapshot};
 });
 if(existsSync("web-dist"))await app.register(fastifyStatic,{root:resolve("web-dist")});
-app.addHook("onClose",async()=>store.close());
+app.addHook("onClose",async()=>{if(syncTimer)clearInterval(syncTimer);await store.close();});
 await app.listen({port:Number(process.env.PORT||3000),host:"0.0.0.0"});
 

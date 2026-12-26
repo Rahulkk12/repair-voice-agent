@@ -1,11 +1,11 @@
-import {describe,it,expect,beforeAll,afterAll} from "vitest";
+import {describe,it,expect,beforeAll,afterAll,vi} from "vitest";
 import {DatabaseStore} from "../src/database.js";
 import {randomUUID} from "node:crypto";
 
 const url=process.env.TEST_DATABASE_URL;
 const mongo=process.env.TEST_MONGODB_URL;
 describe.skipIf(!url||!mongo)("PostgreSQL and MongoDB integration",()=>{
-  const store=new DatabaseStore(url||"",mongo||"","repair_voice_test");
+  const store=new DatabaseStore(url||"",mongo||"mongodb://localhost:27017","repair_voice_test");
   beforeAll(async()=>{await store.init()});
   afterAll(async()=>{if(url&&mongo)await store.close()});
   it("persists responses, schedule and conversation documents",async()=>{
@@ -34,5 +34,24 @@ describe.skipIf(!url||!mongo)("PostgreSQL and MongoDB integration",()=>{
     const a=await store.event(run.id,s.id,id,{kind:"key",value:"1"});
     const b=await store.event(run.id,s.id,id,{kind:"key",value:"1"});
     expect(b).toEqual(a);
+  });
+  it("keeps workflow data and replays the outbox after document sync recovers",async()=>{
+    const offline=new DatabaseStore(url!,mongo!,"repair_voice_test");
+    const connect=vi.spyOn(offline.mongo,"connect").mockRejectedValue(new Error("unavailable"));
+    try{
+      await offline.init();
+      expect(connect).not.toHaveBeenCalled();
+      const run=await offline.create(),session=await offline.start(run.id,"V1");
+      await offline.event(run.id,session.id,randomUUID(),{kind:"key",value:"2"});
+      await expect(offline.flush()).rejects.toThrow("unavailable");
+      expect(offline.documentSync).toBe("unavailable");
+      const pending=await offline.pool.query("SELECT delivered FROM document_outbox WHERE run_id=$1",[run.id]);
+      expect(pending.rows[0].delivered).toBe(false);
+      connect.mockRestore();
+      await offline.flush();
+      expect(offline.documentSync).toBe("ready");
+      const doc=await offline.mongo.db("repair_voice_test").collection("conversations").findOne({runId:run.id,sessionId:session.id});
+      expect(doc?.status).toBe("cancelled");
+    }finally{connect.mockRestore();await offline.close();}
   });
 });

@@ -8,14 +8,15 @@ import {seed,validateStart,advance,applyDecision,type Store,type Snapshot,type E
 export class DatabaseStore implements Store {
   pool:pg.Pool;
   mongo:MongoClient;
+  documentSync:"pending"|"ready"|"unavailable"="pending";
+  private mongoReady=false;
+  private closing=false;
   constructor(url:string,mongoUrl:string,private dbName:string){
     this.pool=new pg.Pool({connectionString:url});
-    this.mongo=new MongoClient(mongoUrl);
+    this.mongo=new MongoClient(mongoUrl,{serverSelectionTimeoutMS:5000});
   }
   async init(){
-    await this.mongo.connect();
     await this.pool.query(await readFile("sql/schema.sql","utf8"));
-    await this.mongo.db(this.dbName).collection("conversations").createIndex({runId:1,sessionId:1},{unique:true});
   }
   async create():Promise<Snapshot>{
     const s=seed(), c=await this.pool.connect();
@@ -92,11 +93,27 @@ export class DatabaseStore implements Store {
   }
   private flushing:Promise<void>|null=null;
   async flush():Promise<void>{
-    if(this.flushing){await this.flushing;return this.flush();}
+    if(this.closing)return;
+    if(this.flushing)return this.flushing;
     const work=this.flushBatch();this.flushing=work;
     try{await work;}finally{this.flushing=null;}
   }
   private async flushBatch(){
+    try{
+      if(!this.mongoReady){
+        await this.mongo.connect();
+        await this.mongo.db(this.dbName).collection("conversations").createIndex({runId:1,sessionId:1},{unique:true});
+        this.mongoReady=true;
+      }
+      await this.deliverBatch();
+      this.documentSync="ready";
+    }catch(error){
+      this.mongoReady=false;
+      this.documentSync="unavailable";
+      throw error;
+    }
+  }
+  private async deliverBatch(){
     const rows=await this.pool.query("SELECT run_id,session_id,revision,data FROM document_outbox WHERE NOT delivered ORDER BY revision LIMIT 100");
     const collection=this.mongo.db(this.dbName).collection("conversations");
     for(const r of rows.rows){
@@ -114,5 +131,5 @@ export class DatabaseStore implements Store {
       await this.pool.query("UPDATE document_outbox SET delivered=true WHERE run_id=$1 AND session_id=$2 AND revision=$3",[r.run_id,r.session_id,r.revision]);
     }
   }
-  async close(){if(this.flushing)await this.flushing.catch(()=>{});await this.mongo.close();await this.pool.end();}
+  async close(){this.closing=true;if(this.flushing)await this.flushing.catch(()=>{});await this.mongo.close();await this.pool.end();}
 }

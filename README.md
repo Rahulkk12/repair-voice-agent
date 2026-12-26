@@ -34,7 +34,7 @@ npm start
 
 Open the address printed by the server. This is a development fallback. The hosted setup below is the intended reviewer experience.
 
-The server creates the PostgreSQL tables and MongoDB indexes on startup. Each new demo workspace receives fictional seed data. The demo uses Asia/Kolkata for tomorrow's date. The database schema is in [sql/schema.sql](sql/schema.sql).
+The server creates PostgreSQL tables on startup and creates MongoDB indexes when document sync becomes available. Each new demo workspace receives fictional seed data. The demo uses Asia/Kolkata for tomorrow's date. The database schema is in [sql/schema.sql](sql/schema.sql).
 
 For a quick UI preview without databases, set DEMO_MEMORY=true in the local .env file. This mode is rejected on Render and does not satisfy database persistence checks.
 
@@ -68,6 +68,8 @@ The browser can read replies aloud and may offer speech recognition. Recognition
 PostgreSQL stores customers, technicians, visits, waiting-list positions, call responses, sessions and final schedules. Transactions lock the demo workspace while allocating slots. A unique constraint on run, technician and slot prevents duplicate allocation. Fixed slots do not overlap.
 
 MongoDB stores conversation documents, extracted JSON and decision history. Documents vary by turn and are convenient to inspect as a single conversation. The PostgreSQL outbox records pending document writes. A background flush retries delivery, and revision numbers prevent older writes from replacing newer documents.
+
+The dashboard can operate while document sync is unavailable, provided PostgreSQL is available. The health endpoint reports documentSync as ready, pending or unavailable. Pending writes remain in PostgreSQL until delivered. MongoDB documents may be behind during an outage, so verify sync before inspecting them for the assignment.
 
 - [Tomorrow's schedule query](sql/tomorrow_schedule.sql)
 - [Human handoff document query](docs/handoffs.mongodb.js)

@@ -60,6 +60,16 @@ function App(){
   const [lang,setLang]=useState("en-IN");
   const [ready,setReady]=useState(false);
   const [tech,setTech]=useState("all");
+  const [syncStatus,setSyncStatus]=useState("pending");
+  useEffect(()=>{
+    let active=true;
+    const refresh=()=>api<{documentSync:string}>("/health")
+      .then(h=>{if(active)setSyncStatus(h.documentSync)})
+      .catch(()=>{if(active)setSyncStatus("unknown")});
+    void refresh();
+    const timer=setInterval(()=>void refresh(),15000);
+    return ()=>{active=false;clearInterval(timer)};
+  },[]);
   useEffect(()=>{
     async function load(){
       const saved=localStorage.getItem("repair-demo-run");
@@ -107,7 +117,9 @@ function App(){
       <div className="brand"><div className="brand-mark"><Icon name="wave" size={27}/></div><div><strong>Repair Desk</strong><small>VOICE OPERATIONS</small></div></div>
       <div className="nav-label">WORKSPACE</div>
       <nav>{nav.map(([p,i])=><button key={p} className={page===p?"nav active":"nav"} onClick={()=>navigate(p)}><Icon name={i}/>{p}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="demo-dot"/> Demo workspace <span>Fictional data only</span></div>
+      <div className="sidebar-bottom"><div className="demo-dot"/> Demo workspace <span>Fictional data only</span>
+        {syncStatus==="unavailable"&&<span>Document sync pending</span>}
+      </div>
     </aside>
     <main>
       <header className="topbar"><div><span className="crumb">Workspace</span><span className="slash">/</span><strong>{page}</strong></div><div className="online"><i/> Demo environment</div></header>
