@@ -1,0 +1,184 @@
+{
+  "mode": "deterministic memory workflow",
+  "results": [
+    {
+      "case": 1,
+      "title": "Invalid keypad",
+      "status": "active",
+      "reason": "Invalid keypad selection.",
+      "steps": [
+        "Calling agent",
+        "Decision agent"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "key",
+            "value": "7"
+          },
+          "reply": "Please press 1, 2 or 3."
+        }
+      ],
+      "waiting": 4
+    },
+    {
+      "case": 2,
+      "title": "No answer",
+      "status": "no_answer",
+      "reason": "No response; retain booking for human follow-up.",
+      "steps": [
+        "Calling agent",
+        "Decision agent"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "no_answer",
+            "value": ""
+          },
+          "reply": "No answer recorded."
+        }
+      ],
+      "waiting": 4
+    },
+    {
+      "case": 3,
+      "title": "Confirmation retracted",
+      "status": "cancelled",
+      "reason": "Customer corrected the earlier confirmation.",
+      "steps": [
+        "Calling agent",
+        "Decision agent"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "key",
+            "value": "1"
+          },
+          "reply": "Please share the appliance problem, a nearby landmark and your preferred time slot."
+        },
+        {
+          "input": {
+            "kind": "text",
+            "value": "Actually, I will not be home"
+          },
+          "reply": "Your visit is cancelled."
+        }
+      ],
+      "waiting": 3
+    },
+    {
+      "case": 4,
+      "title": "Unclear time",
+      "status": "handoff",
+      "reason": "Customer intent or time is unclear.",
+      "steps": [
+        "Calling agent",
+        "Decision agent",
+        "Human handoff"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "text",
+            "value": "Come sometime after lunch, maybe"
+          },
+          "reply": "I’ll pass this to our service team for review."
+        }
+      ],
+      "waiting": 4
+    },
+    {
+      "case": 5,
+      "title": "Full slot",
+      "status": "handoff",
+      "reason": "Requested slot is full.",
+      "steps": [
+        "Calling agent",
+        "Decision agent",
+        "Human handoff"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "text",
+            "value": "That slot is already full"
+          },
+          "reply": "I’ll pass this to our service team for review."
+        }
+      ],
+      "waiting": 4
+    },
+    {
+      "case": 6,
+      "title": "Urgent report",
+      "status": "handoff",
+      "reason": "Urgent appliance report requires immediate human review.",
+      "steps": [
+        "Calling agent",
+        "Decision agent",
+        "Human handoff"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "key",
+            "value": "1"
+          },
+          "reply": "Please share the appliance problem, a nearby landmark and your preferred time slot."
+        },
+        {
+          "input": {
+            "kind": "text",
+            "value": "There is a burning smell from the washing machine"
+          },
+          "reply": "I’ll pass this to our service team for review."
+        }
+      ],
+      "waiting": 4
+    },
+    {
+      "case": 7,
+      "title": "Unknown price",
+      "status": "handoff",
+      "reason": "No matching FAQ answer.",
+      "steps": [
+        "Calling agent",
+        "FAQ retrieval",
+        "Decision agent",
+        "Human handoff"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "text",
+            "value": "How much will the repair cost?"
+          },
+          "reply": "I don’t have that information. I’ll pass your question to a person."
+        }
+      ],
+      "waiting": 4
+    },
+    {
+      "case": 8,
+      "title": "Opt out",
+      "status": "opted_out",
+      "reason": "Customer requested no further calls.",
+      "steps": [
+        "Calling agent",
+        "Decision agent"
+      ],
+      "turns": [
+        {
+          "input": {
+            "kind": "text",
+            "value": "Do not call me again"
+          },
+          "reply": "Understood. We will not call you again."
+        }
+      ],
+      "waiting": 4
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{"input":"Washing machine leaking; near the station; 11:00","output":{"applianceProblem":"Washing machine leaking","landmark":"near the station","preferredSlot":"11:00"}}
+{"input":"Fridge not cooling; opposite the library; morning","output":{"applianceProblem":"Fridge not cooling","landmark":"opposite the library","preferredSlot":"morning"}}
+{"input":"Microwave stops heating; near the school; 14:00","output":{"applianceProblem":"Microwave stops heating","landmark":"near the school","preferredSlot":"14:00"}}
+{"input":"Air conditioner noisy; beside the park; evening","output":{"applianceProblem":"Air conditioner noisy","landmark":"beside the park","preferredSlot":"evening"}}
+{"input":"Washer door stuck; near the market; 16:00","output":{"applianceProblem":"Washer door stuck","landmark":"near the market","preferredSlot":"16:00"}}
+{"input":"फ्रिज ठंडा नहीं हो रहा; मंदिर के पास; दोपहर","output":{"applianceProblem":"फ्रिज ठंडा नहीं हो रहा","landmark":"मंदिर के पास","preferredSlot":"दोपहर"}}
+{"input":"वॉशिंग मशीन में पानी लीक; स्कूल के पास; सुबह","output":{"applianceProblem":"वॉशिंग मशीन में पानी लीक","landmark":"स्कूल के पास","preferredSlot":"सुबह"}}
+{"input":"माइक्रोवेव गरम नहीं करता; पार्क के पास; शाम","output":{"applianceProblem":"माइक्रोवेव गरम नहीं करता","landmark":"पार्क के पास","preferredSlot":"शाम"}}
+{"input":"एसी में आवाज़; स्टेशन के पास; 11:00","output":{"applianceProblem":"एसी में आवाज़","landmark":"स्टेशन के पास","preferredSlot":"11:00"}}
+{"input":"फ्रिज का दरवाजा खराब; बाजार के पास; 16:00","output":{"applianceProblem":"फ्रिज का दरवाजा खराब","landmark":"बाजार के पास","preferredSlot":"16:00"}}

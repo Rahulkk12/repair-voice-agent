@@ -1,0 +1,43 @@
+{
+  "name": "repair-voice-agent",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "build": "tsc && vite build",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "examples": "tsx scripts/export-examples.ts",
+    "traces": "tsx scripts/traces.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@langchain/core": "^1.5.7",
+    "@langchain/groq": "^1.3.4",
+    "@langchain/langgraph": "^1.8.2",
+    "@langchain/ollama": "^1.3.2",
+    "fastify": "^5.12.10",
+    "langsmith": "^0.16.2",
+    "mongodb": "^8.0.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
