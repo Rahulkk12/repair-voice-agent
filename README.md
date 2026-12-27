@@ -102,6 +102,7 @@ Tests cover the eight cases, bilingual extraction, clarification, known and unkn
 - [Ten extraction examples](data/extraction-examples.jsonl)
 - [Three-minute narrated walkthrough](docs/demo-walkthrough.mp4)
 - [Walkthrough script](docs/demo-script.md)
+- [Work log — analysis, fixes and verification record](docs/work-log.md)
 
 Regenerate the examples with npm run examples.
 
