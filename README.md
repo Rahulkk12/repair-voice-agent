@@ -65,23 +65,21 @@ The browser can read replies aloud and may offer speech recognition. Recognition
 
 ## Data ownership
 
-### The workspace starts empty
+### The mock dataset
 
-No records are seeded by default. A fresh run creates no customers, technicians,
-visits, waiting-list entries or schedule slots, so the dashboard and the
-schedule page show zero counts and an explicit empty state rather than invented
-people.
+The assignment brief states **"Use mock data only."** `SEED_DEMO_DATA=true` is
+therefore the default: a run loads 14 customers, 14 visits, 3 technicians,
+4 waiting-list entries and a 10-slot schedule for tomorrow, which is exactly the
+scenario the brief describes.
 
-Set `SEED_DEMO_DATA=true` in `.env` to load the assignment fixture instead.
-The test suite sets it for itself in `vitest.config.ts`, which is why the eight
-assignment scenarios and all tests still pass while the running application
-stays empty. The scenarios return `400 Select a booked visit` when no bookings
-exist, because there is nothing to confirm, cancel or reschedule.
+Setting `SEED_DEMO_DATA=false` in `.env` starts every run with no customers,
+visits or slots. In that mode the dashboard and schedule show an explicit empty
+state, and the eight scenarios return `400 Select a booked visit` because there
+is nothing to confirm, cancel or reschedule. Use it only when you want a blank
+workspace; the assignment deliverables need the fixture.
 
-Real customer records are not loaded: no booking system, CRM or dataset export
-exists in this environment, and personal data requires a lawful basis and
-consent before it is stored. See `docs/work-log.md` section 11 for the check
-that was performed.
+The test suite sets `SEED_DEMO_DATA=true` for itself in `vitest.config.ts`, so
+the tests and `docs/scenario-results.json` are reproducible either way.
 
 The separate [booking operations workspace](docs/operations.md) supports
 persistent appointments and a browser voice guide. It is disabled by default
@@ -173,7 +171,7 @@ Request and response shapes for the five `agent` actions are in [exotel-booking-
 
 ## Scope
 
-This is a hosted assignment product. It does not connect to a real booking system or provide a live operator console. The workspace runs empty unless `SEED_DEMO_DATA=true` is set, so no invented customer records are shown by default. Real customer operations require a telephony provider, booking integration, operational ownership, a lawful basis for the personal data and applicable consent processes. Do not enter real customer details.
+This is a hosted assignment product using the mock dataset the brief specifies. It does not place calls, connect to a real booking system or provide a live operator console. A telephony account is optional per the brief and a text simulation is acceptable. Do not enter real customer details.
 
 ## Account-dependent items still pending
 
@@ -181,11 +179,38 @@ Everything below needs an owner-supplied account or key. Nothing is blocked on t
 
 | Item | Status | Needs |
 |---|---|---|
-| Real customer or booking data | **Blocked, no source exists** | A booking/CRM API (base URL, auth, schema) or a CSV/JSON export of genuine records. Checked in `docs/work-log.md` section 11: no such source is present in this environment. |
 | Public HTTPS URL | Pending | Neon and MongoDB Atlas connection strings plus a Render Blueprint deployment |
-| Hosted LangSmith traces (one success, one failure) | Pending | `LANGSMITH_API_KEY`, then `npm run traces` |
-| Exotel telephone calls | Configured, not dialled | Six values are set and the account was verified live over a read-only API call (HTTP 200, Trial, active). Still needed: a verified `+91` destination number, the owner's explicit go-ahead, and KYC (`KycStatus` is `notstarted`). The conversational audio bridge back to our agent is unimplemented, so a call would reach the flow's own voicebot. |
+| **LangSmith traces (one success, one failure)** | **Pending — required by the brief** | `LANGSMITH_API_KEY`, then `npm run traces`. The script is written and ready. |
+| Exotel telephone calls | Optional per the brief | Six values are set and the account was verified live over a read-only API call (HTTP 200, Trial, active). Still needed: a whitelisted `+91` destination number, the owner's explicit go-ahead, and KYC (`KycStatus` is `notstarted`). The brief accepts a text simulation, so this is a bonus, not a blocker. |
 | Model-backed extraction (Ollama or Groq) | Optional | An Ollama instance or an eligible `GROQ_API_KEY`. The default `MODEL_PROVIDER=rules` needs no key. |
+
+## Assignment brief compliance
+
+Checked against `Shramii - AI-ML Interns Assignment.pdf`.
+
+| Brief requirement | Where it lives | Status |
+|---|---|---|
+| Calling agent — "Press 1/2/3", save every response incl. no answer and wrong key | `src/agent.ts` (`calling` node), `demo_runs`/`call_responses` tables | ✅ |
+| Detail agent — appliance problem, landmark, slot; Hindi or English → JSON | `src/extract.ts`, `DetailsSchema` | ✅ |
+| Decision agent — build schedule, fill from waiting list, human handoff, one-line reason | `src/domain.ts` (`advance`, `applyDecision`) | ✅ |
+| Integration design, one page, no code | `docs/booking-integration.md` | ✅ |
+| LangGraph — state, conditional routing, human handoff | `src/agent.ts` `StateGraph`, `.addConditionalEdges` → `human` node | ✅ |
+| LangChain — model calls, prompts, structured output | `src/agent.ts` prompts, `DetailsSchema` | ✅ |
+| RAG — FAQ + price list, unknown answer → human | `src/agent.ts` `retrieve()`, FAQ store | ✅ |
+| LangSmith — one success + one failed trace | `scripts/traces.ts` | ⏳ needs `LANGSMITH_API_KEY` |
+| PostgreSQL — schema + SQL listing tomorrow's schedule by technician | `sql/schema.sql`, `sql/tomorrow_schedule.sql` | ✅ |
+| MongoDB — one saved document + query for human-handoff cases | `docs/handoffs.mongodb.js` | ✅ |
+| README explains why each data kind belongs in its database | `README.md` → Data ownership | ✅ |
+| Same technician slot cannot be booked twice | unique constraint on run + technician + slot; 409 on conflict | ✅ |
+| 8 test case results | `docs/scenario-results.json` | ✅ |
+| 10 JSONL training examples (Hindi/English → JSON) | `data/extraction-examples.jsonl` | ✅ |
+| Flow diagram | `VOICE_AGENT_ARCHITECTURE.md` | ✅ |
+| README + setup steps | `README.md` | ✅ |
+| 3 minute demo video | `docs/demo-walkthrough.mp4` (exactly 03:00) | ✅ |
+| Mock data only | `SEED_DEMO_DATA=true` default | ✅ |
+| Telephony trial (optional; text simulation acceptable) | `src/exotel.ts` configured, not dialled | ✅ optional |
+
+**Only outstanding item: the two LangSmith traces.**
 
 ## References
 - https://docs.langchain.com/oss/javascript/langgraph/overview

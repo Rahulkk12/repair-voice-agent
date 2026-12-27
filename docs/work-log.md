@@ -284,3 +284,76 @@ source, which section 11 shows does not exist in this environment.
 | Public HTTPS URL | Neon `DATABASE_URL`, MongoDB Atlas `MONGODB_URL`, Render API key, GitHub token |
 | Hosted LangSmith traces | `LANGSMITH_API_KEY` |
 | Model-backed extraction | An Ollama instance or an eligible `GROQ_API_KEY` |
+
+---
+
+# Session 3 — The assignment brief overrides the removal
+
+## 17. What the brief actually says
+
+The owner supplied `Shramii - AI-ML Interns Assignment.pdf` (3 pages). Two
+clauses overturn the work in session 2:
+
+> **"Use mock data only."**
+
+> **"A telephony trial account (such as Twilio or Exotel) is welcome, but a text
+> or voice simulation is acceptable."**
+
+So the mock dataset is a requirement of the assignment, not simulated data to be
+removed. And Exotel is explicitly optional — the text simulation the codebase
+already performs satisfies the brief.
+
+The brief also requires **"LangSmith: trace your runs and share one successful
+and one failed trace"**, and lists it under *What to submit* alongside the demo
+video. That is the one deliverable still outstanding.
+
+## 18. Reversal
+
+- `.env` and `.env.example`: `SEED_DEMO_DATA` back to `true`, with comments
+  stating that the brief requires the fixture.
+- `README.md`: the "workspace starts empty" section replaced with "The mock
+  dataset", which records the brief's wording and explains the `false` option.
+- Scope section corrected to say the product uses the brief's mock dataset.
+- Pending-items table corrected: the "no real data source" row is gone, because
+  real data was never wanted; the LangSmith row is marked required.
+- Added an **Assignment brief compliance** table mapping every brief
+  requirement to the file that satisfies it.
+
+## 19. Verification after the reversal
+
+| Check | Result |
+|---|---|
+| `npm run build` | clean |
+| `npm test` | **30/30 passed** |
+| `POST /api/runs` | 14 customers, 14 visits, 3 technicians, 4 waiting, 10 schedule |
+| All 8 scenarios | **HTTP 200**, with these outcomes |
+
+| Case | Status | Reason |
+|---|---|---|
+| 1 | `active` | Invalid keypad selection. |
+| 2 | `no_answer` | No response; retain booking for human follow-up. |
+| 3 | `cancelled` | Customer corrected the earlier confirmation. |
+| 4 | `handoff` | Customer intent or time is unclear. |
+| 5 | `handoff` | Requested slot is full. |
+| 6 | `handoff` | Urgent appliance report requires immediate human review. |
+| 7 | `handoff` | No matching FAQ answer. (steps include `FAQ retrieval`) |
+| 8 | `opted_out` | Customer requested no further calls. |
+
+These match `docs/scenario-results.json` and the brief's eight cases.
+
+## 20. What remains
+
+| Item | Needed for | Status |
+|---|---|---|
+| `LANGSMITH_API_KEY` | Required deliverable — two traces | Script written in `scripts/traces.ts`, ready to run |
+| Public URL | Not in the brief | Optional |
+| Exotel call | Optional per the brief | Configured; text simulation already satisfies it |
+| Model-backed extraction | Not in the brief | Optional; rules-based default works |
+
+## 21. Note on session 2
+
+Session 2 removed the dataset on the owner's instruction. That instruction
+conflicted with the brief, which was not available at the time. The removal was
+correct against what was asked and wrong against the assignment; it has been
+reversed here. The `SEED_DEMO_DATA` flag was kept because it costs nothing and
+makes the dependency explicit rather than hidden.
