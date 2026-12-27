@@ -40,3 +40,19 @@ agent. A bidirectional Voicebot/AgentStream integration, speech recognition
 and synthesis, and an inbound flow are still required for a real conversational
 telephone agent. Exotel may need to enable Voicebot for the account.
 See the [Exotel voice bot guide](https://developer.exotel.com/docs/getting-started/quickstart-voice-bot).
+
+## Booking actions for the voice agent
+
+The operations API now provides five JSON actions for lookup, confirmation,
+cancellation, availability and rescheduling. Their request shapes and suggested
+tool descriptions are in [exotel-booking-tools.json](exotel-booking-tools.json).
+All actions require `OPERATIONS_ENABLED=true`. Dates and times use India
+local time. Rescheduling checks current availability and preserves the original
+booking if the requested slot is unavailable.
+
+The action endpoints have been exercised against a local PostgreSQL instance.
+The public demo does not expose them. The Exotel draft has not been connected
+to a hosted booking service or rolled out. A production deployment needs an
+appropriate staff and caller access model before real booking data is used.
+Exotel documents how to attach tested tools in its
+[integration guide](https://docs.exotel.com/intelligent-voice-agents/connect-your-agent-to-your-systems-with-tools).

@@ -15,3 +15,4 @@ CREATE TABLE IF NOT EXISTS service_bookings (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS service_booking_slot
   ON service_bookings(technician_id,visit_date,slot) WHERE status='booked';
+ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS confirmed_at timestamptz;

@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from "react";
 
 type Technician={id:string;name:string};
-type Booking={id:string;technicianId:string;visitDate:string;slot:string;appliance:string;status:string};
+type Booking={id:string;technicianId:string;visitDate:string;slot:string;appliance:string;status:string;confirmedAt:string|null};
 type Data={technicians:Technician[];bookings:Booking[]};
 const times=["09:00","11:00","14:00","16:00"];
 async function request<T>(path:string,body?:unknown):Promise<T>{
@@ -128,8 +128,9 @@ export function Operations(){
     <section className="panel"><h2>Appointments</h2>
       {!data?.bookings.length&&<p>No bookings yet.</p>}
       {data?.bookings.map(b=><div className="list-row" key={b.id}>
-        <span>{b.visitDate} · {b.slot} · {data.technicians.find(t=>t.id===b.technicianId)?.name} · {b.appliance} · {b.status} · {b.id}</span>
+        <span>{b.visitDate} · {b.slot} · {data.technicians.find(t=>t.id===b.technicianId)?.name} · {b.appliance} · {b.confirmedAt&&b.status==="booked"?"confirmed":b.status} · {b.id}</span>
         {b.status==="booked"&&<div className="actions">
+          {!b.confirmedAt&&<button className="outline" disabled={busy} onClick={()=>void run(()=>request("/bookings/"+b.id+"/confirm",{}))}>Confirm</button>}
           <button className="outline" onClick={()=>{setEditing(b.id);setTech(b.technicianId);setDate(b.visitDate);setSlot(b.slot);}}>Reschedule</button>
           <button className="outline" disabled={busy} onClick={()=>{if(window.confirm("Cancel this booking?"))void run(()=>request("/bookings/"+b.id+"/cancel",{}));}}>Cancel</button>
         </div>}

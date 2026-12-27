@@ -1,0 +1,44 @@
+{
+  "description": "Tool definitions for the Repair Desk booking API. These are endpoint descriptions, not an Exotel import file.",
+  "tools": [
+    {
+      "name": "lookup_booking",
+      "description": "Look up an appointment using its booking reference. Use the returned details to confirm which visit the caller means.",
+      "method": "POST",
+      "path": "/api/operations/agent/lookup",
+      "body": { "bookingId": "UUID string" }
+    },
+    {
+      "name": "confirm_booking",
+      "description": "Confirm an existing appointment after the caller explicitly requests confirmation.",
+      "method": "POST",
+      "path": "/api/operations/agent/confirm",
+      "body": { "bookingId": "UUID string" }
+    },
+    {
+      "name": "cancel_booking",
+      "description": "Cancel an appointment only after the caller confirms cancellation.",
+      "method": "POST",
+      "path": "/api/operations/agent/cancel",
+      "body": { "bookingId": "UUID string" }
+    },
+    {
+      "name": "check_availability",
+      "description": "List available technician slots on the requested date.",
+      "method": "POST",
+      "path": "/api/operations/agent/availability",
+      "body": { "visitDate": "YYYY-MM-DD string" }
+    },
+    {
+      "name": "reschedule_booking",
+      "description": "Move an existing appointment after the caller confirms an available date and time.",
+      "method": "POST",
+      "path": "/api/operations/agent/reschedule",
+      "body": {
+        "bookingId": "UUID string",
+        "visitDate": "YYYY-MM-DD string",
+        "slot": "09:00, 11:00, 14:00 or 16:00"
+      }
+    }
+  ]
+}

@@ -130,9 +130,40 @@ The script records a successful workflow and an intentionally failed structured-
 
 An input has kind key, text or no_answer and a string value. Reusing an event ID with the same input returns the original result. A different input with the same ID is rejected.
 
+Requests with no payload may omit the body. Empty or malformed JSON bodies return 400 and unsupported content types return 415 rather than a server error.
+
+### Booking operations API
+
+Enabled only when `OPERATIONS_ENABLED=true` with PostgreSQL available. These are the local-evaluation booking routes described in [operations](docs/operations.md); they are not exposed on the public demo.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/operations | Technicians and bookings |
+| GET | /api/operations/availability?visitDate=YYYY-MM-DD | Open technician slots for a date |
+| GET | /api/operations/bookings/:id | Read one booking |
+| POST | /api/operations/bookings/:id/confirm | Confirm a booked visit |
+| POST | /api/operations/agent/lookup | Voice-agent lookup by bookingId |
+| POST | /api/operations/agent/confirm | Voice-agent confirmation |
+| POST | /api/operations/agent/cancel | Voice-agent cancellation |
+| POST | /api/operations/agent/availability | Voice-agent availability check |
+| POST | /api/operations/agent/reschedule | Move a booking to a free slot |
+
+Request and response shapes for the five `agent` actions are in [exotel-booking-tools.json](docs/exotel-booking-tools.json). Rescheduling checks availability first and keeps the original booking when no replacement slot exists.
+
 ## Scope
 
 This is a hosted assignment product using fictional data. It does not place calls, connect to a real booking system or provide a live operator console. Real customer operations require a telephony provider, booking integration, operational ownership and applicable consent processes. Do not enter real customer details.
+
+## Account-dependent items still pending
+
+Everything below needs an owner-supplied account or key. Nothing is blocked on them for local review.
+
+| Item | Status | Needs |
+|---|---|---|
+| Public HTTPS URL | Pending | Neon and MongoDB Atlas connection strings plus a Render Blueprint deployment |
+| Hosted LangSmith traces (one success, one failure) | Pending | `LANGSMITH_API_KEY`, then `npm run traces` |
+| Exotel telephone calls | Out of scope for this release | Exotel account, provisioned flow and Voicebot. The adapter is code-complete and mock-tested only. No call has been placed. |
+| Model-backed extraction (Ollama or Groq) | Optional | An Ollama instance or an eligible `GROQ_API_KEY`. The default `MODEL_PROVIDER=rules` needs no key. |
 
 ## References
 - https://docs.langchain.com/oss/javascript/langgraph/overview

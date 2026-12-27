@@ -6,4 +6,5 @@ web-dist
 !.env.example
 coverage
 *.log
+*.pid
 demo-build/

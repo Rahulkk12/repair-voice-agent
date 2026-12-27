@@ -11,6 +11,13 @@ import {initOperations,registerOperations} from "./operations.js";
 
 if(existsSync(".env"))process.loadEnvFile(".env");
 const app=Fastify({logger:true,bodyLimit:16384});
+// Reviewers often post with a JSON content type and no body on routes that
+// take no payload. Accept an empty body as an empty object instead of failing.
+app.addContentTypeParser("application/json",{parseAs:"string"},(_req,body,done)=>{
+  const raw=String(body).trim();
+  if(!raw)return done(null,{});
+  try{done(null,JSON.parse(raw));}catch{const e=new Error("Invalid JSON body");(e as {statusCode?:number}).statusCode=400;done(e,undefined);}
+});
 let store:Store;
 let database:DatabaseStore|undefined;
 let syncTimer:ReturnType<typeof setInterval>|undefined;
@@ -38,6 +45,10 @@ app.setErrorHandler((error,_req,reply)=>{
   if(error instanceof z.ZodError)return reply.code(400).send({error:"Invalid request"});
   const known=/not found|Select a booked visit|opted out|Session has ended|Event ID already used/;
   if(error instanceof Error && known.test(error.message))return reply.code(400).send({error:error.message});
+  // Preserve framework client errors (unsupported media type, empty or invalid body)
+  // instead of reporting them as server failures.
+  const status=(error as {statusCode?:number}).statusCode;
+  if(typeof status==="number"&&status>=400&&status<500)return reply.code(status).send({error:error instanceof Error?error.message:"Request could not be processed"});
   app.log.error(error);return reply.code(500).send({error:"The operation could not be completed. Please try again."});
 });
 app.get("/api/health",async()=>({
