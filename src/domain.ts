@@ -15,7 +15,13 @@ export function tomorrow():string {
   const day=new Date(val("year")+"-"+val("month")+"-"+val("day")+"T00:00:00Z");
   day.setUTCDate(day.getUTCDate()+1); return day.toISOString().slice(0,10);
 }
+// The demo dataset is opt-in. Without SEED_DEMO_DATA=true a run starts empty,
+// so no invented customers, technicians or visits are shown or stored.
+export function emptySeed(id=randomUUID()):Snapshot {
+  return {id,date:tomorrow(),customers:[],visits:[],technicians:[],waiting:[],schedule:[]};
+}
 export function seed(id=randomUUID()):Snapshot {
+  if(process.env.SEED_DEMO_DATA!=="true")return emptySeed(id);
   const names=["Aarav Sharma","Meera Joshi","Kabir Rao","Ananya Singh","Riya Patel","Dev Mehta","Ishaan Verma","Nisha Gupta","Neha Shah","Arjun Das","Pooja Nair","Rahul Jain","Sara Khan","Vivek Soni"];
   const appliances=["Washing machine","Refrigerator","Air conditioner","Microwave"];
   const customers=names.map((name,i)=>({id:"C"+(i+1),name,language:i%3===0?"hi":"en",optedOut:false}));

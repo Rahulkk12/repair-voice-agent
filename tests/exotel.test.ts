@@ -14,4 +14,21 @@ describe("Exotel flow adapter",()=>{
     await expect(connectExotelFlow(config,"invalid",request as typeof fetch)).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
   });
+  it("uses the Singapore regional host when configured",async()=>{
+    const request=vi.fn(async()=>new Response(JSON.stringify({Call:{Sid:"call-reference"}}),{status:200}));
+    await connectExotelFlow({...config,host:"api.exotel.com"},"+919876543210",request as typeof fetch);
+    const call=request.mock.calls[0] as unknown as [string,RequestInit];
+    expect(call[0]).toBe("https://api.exotel.com/v1/Accounts/test/Calls/connect.json");
+  });
+  it("defaults to the Mumbai host when no host is configured",async()=>{
+    const request=vi.fn(async()=>new Response(JSON.stringify({Call:{Sid:"call-reference"}}),{status:200}));
+    await connectExotelFlow(config,"+919876543210",request as typeof fetch);
+    const call=request.mock.calls[0] as unknown as [string,RequestInit];
+    expect(call[0]).toBe("https://api.in.exotel.com/v1/Accounts/test/Calls/connect.json");
+  });
+  it("rejects a host outside exotel.com without making a request",async()=>{
+    const request=vi.fn();
+    await expect(connectExotelFlow({...config,host:"evil.example.com"},"+919876543210",request as typeof fetch)).rejects.toThrow("Invalid Exotel API host");
+    expect(request).not.toHaveBeenCalled();
+  });
 });
