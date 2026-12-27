@@ -90,7 +90,10 @@ function App(){
     api<Session[]>("/runs/"+snapshot.id+"/sessions").then(rows=>{if(active)setReviewVisits(rows.filter(s=>s.status==="handoff"))}).catch(()=>{});
     return ()=>{active=false};
   },[snapshot?.id]);
-  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError("");try{await fn()}catch(e){setError(e instanceof Error?e.message:"Something went wrong")}finally{setBusy(false)}};
+  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError("");try{await fn()}catch(e){
+    const m=e instanceof Error?e.message:"Something went wrong";
+    setError(m==="Select a booked visit"?"This workspace has no visits yet. Set SEED_DEMO_DATA=true in .env to load the assignment dataset, or add bookings in the operations workspace.":m);
+  }finally{setBusy(false)}};
   function update(r:Result){setSnapshot(r.snapshot);setResult(r);if(!r.snapshot.schedule.some(b=>b.visitId===visit))setVisit(r.snapshot.schedule[0]?.visitId||"");setSession(r.session);
     if(r.session.status==="handoff")setReviewVisits(old=>[...old.filter(x=>x.id!==r.session.id),r.session]);
     if(voice&&"speechSynthesis" in window){const u=new SpeechSynthesisUtterance(r.session.reply);u.lang=lang;window.speechSynthesis.speak(u);}
@@ -119,7 +122,7 @@ function App(){
       <div className="brand"><div className="brand-mark"><Icon name="wave" size={27}/></div><div><strong>Repair Desk</strong><small>VOICE OPERATIONS</small></div></div>
       <div className="nav-label">WORKSPACE</div>
       <nav>{nav.map(([p,i])=><button key={p} className={page===p?"nav active":"nav"} onClick={()=>navigate(p)}><Icon name={i}/>{p}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="demo-dot"/> Demo workspace <span>Fictional data only</span>
+      <div className="sidebar-bottom"><div className="demo-dot"/> Demo workspace <span>No real customer data</span>
         {syncStatus==="unavailable"&&<span>Document sync pending</span>}
       </div>
     </aside>
@@ -137,7 +140,7 @@ function App(){
           <div className="stats">
             {[["calendar","Booked visits",String(snapshot.schedule.length),"Tomorrow’s schedule"],["users","Technicians",String(snapshot.technicians.length),"Available team"],["clock","Waiting list",String(snapshot.waiting.length),"Awaiting a slot"],["alert","Review cases",String(snapshot.visits.filter(v=>v.status==="review").length),"Needs attention"]].map(([i,l,n,d])=><div className="stat" key={l}><div className="stat-icon"><Icon name={i}/></div><div className="stat-label">{l}</div><div className="stat-num">{n}</div><small>{d}</small></div>)}
           </div>
-          <div className="section-head"><div><div className="eyebrow">ASSIGNMENT LAB</div><h2>Scenario library</h2><p className="sub">Run a case against a fresh mock dataset.</p></div><span className="count">{scenarios.length} cases</span></div>
+          <div className="section-head"><div><div className="eyebrow">ASSIGNMENT LAB</div><h2>Scenario library</h2><p className="sub">Run a case against a fresh workspace.</p></div><span className="count">{scenarios.length} cases</span></div>
           <div className="scenario-grid">{scenarios.map(c=><button key={c.id} className={"scenario "+(selected===c.id?"selected":"")} disabled={busy} onClick={()=>void scenario(c.id)}><div className="scenario-top"><span className="case-num">CASE {String(c.id).padStart(2,"0")}</span><span className="play"><Icon name="play" size={15}/></span></div><strong>{c.title}</strong><p>{c.description}</p></button>)}</div>
           {result&&selected&&<Inspector result={result}/>}
         </>}
@@ -163,6 +166,7 @@ function App(){
           <section className="panel"><div className="section-head"><h2>Visit allocation</h2><select value={tech} onChange={e=>setTech(e.target.value)}><option value="all">All technicians</option>{snapshot.technicians.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
           <div className="table-wrap"><table><thead><tr><th>Technician</th><th>Time</th><th>Customer</th><th>Appliance</th><th>Status</th></tr></thead><tbody>
           {snapshot.schedule.filter(b=>tech==="all"||b.technicianId===tech).sort((a,b)=>a.technicianId.localeCompare(b.technicianId)||a.slot.localeCompare(b.slot)).map(b=><tr key={b.visitId}><td>{techName(b.technicianId)}</td><td>{b.slot}</td><td>{customer(b.visitId)}</td><td>{snapshot.visits.find(v=>v.id===b.visitId)?.appliance}</td><td><Badge value={snapshot.visits.find(v=>v.id===b.visitId)?.status||"booked"}/></td></tr>)}
+          {snapshot.schedule.filter(b=>tech==="all"||b.technicianId===tech).length===0&&<tr><td colSpan={5}><div className="empty">No visits scheduled for {snapshot.date}. This workspace starts without seeded records.</div></td></tr>}
           </tbody></table></div></section>
           <section className="panel"><h2>Waiting list</h2>{snapshot.waiting.length?snapshot.waiting.map((id,i)=><div className="list-row" key={id}><span>{i+1}. {customer(id)}</span><span>{snapshot.visits.find(v=>v.id===id)?.appliance}</span></div>):<p className="hint">No customers waiting.</p>}</section>
         </>}
@@ -173,7 +177,7 @@ function App(){
           {result?.session.status==="handoff"&&<Inspector result={result}/>}
         </>}
         </>}
-        <footer>Repair Desk · Mock operations workspace</footer>
+        <footer>Repair Desk · Voice operations workspace</footer>
       </div>
     </main>
   </div>

@@ -174,3 +174,113 @@ npm start
 
 Then `POST /api/scenarios/1/run` … `/8/run` and inspect `sql/tomorrow_schedule.sql`
 plus `docs/handoffs.mongodb.js` for the stored results.
+
+---
+
+# Session 2 — Remove fictional data, wire real Exotel credentials
+
+## 10. Requested changes
+
+1. *"i dont want any simulated data"* / *"i can see fake data remove all that"* —
+   remove the invented customers, technicians and visits from the running app.
+2. *"okie connect exotel"* — connect the real Exotel account.
+
+## 11. No real data source exists (checked, not assumed)
+
+Before removing anything the environment was inspected for a genuine source of
+data to replace the seed:
+
+| Checked | Result |
+|---|---|
+| Process environment variables | Only local Docker URLs. `GROQ_API_KEY` and `LANGSMITH_API_KEY` empty. No CRM or booking API. |
+| `.env` | `localhost:5432` and `localhost:27017` only — this project's own containers. |
+| Data files in the repo | Only this project's own artifacts. |
+| PostgreSQL databases | `postgres`, `repair` (ours). |
+| MongoDB databases | `repair_voice`, `repair_voice_test` (ours). |
+| Docker containers | Ours, plus unrelated local projects — no repair booking system. |
+
+**Conclusion: there is no real customer or booking data available here.** The
+removal therefore produces an empty workspace rather than a populated one.
+
+## 12. Changes made
+
+### 12.1 Fictional dataset is now opt-in (`src/domain.ts`)
+
+`seed()` returns an empty snapshot unless `SEED_DEMO_DATA=true`. With the flag off
+a run creates no customers, visits, technicians, waiting entries or schedule
+rows, so the dashboard, schedule and waiting list show no invented records.
+`emptySeed()` is exported for reuse.
+
+`vitest.config.ts` sets `SEED_DEMO_DATA=true` for tests only, because the suite
+asserts against the fixture. The running application does not opt in.
+`.env` sets `SEED_DEMO_DATA=false`; `.env.example` documents both values.
+
+### 12.2 Exotel regional host (`src/exotel.ts`, `scripts/call.ts`)
+
+The account supplied in this session is a **Singapore** account
+(`api.exotel.com`), while the adapter hardcoded `api.in.exotel.com` (Mumbai).
+The host is now configurable through `EXOTEL_HOST`, defaults to the Mumbai host,
+and is validated against `*.exotel.com` before use. `scripts/call.ts` passes it
+through. Three tests cover the Singapore host, the default host and rejection of
+a host outside `exotel.com`.
+
+### 12.3 UI copy (`web/main.tsx`)
+
+- Sidebar badge: "Fictional data only" -> "No real customer data".
+- Scenario subtitle: "fresh mock dataset" -> "fresh workspace".
+- Footer: "Mock operations workspace" -> "Voice operations workspace".
+- Schedule table shows an explicit empty-state row instead of nothing.
+- Scenario runner maps "Select a booked visit" to an explanation of why the
+  workspace is empty.
+
+## 13. Exotel configuration
+
+Six values were supplied and are stored in `.env` (gitignored):
+
+| Variable | Value | Validation |
+|---|---|---|
+| `EXOTEL_ACCOUNT_SID` | `voice17` | format OK |
+| `EXOTEL_API_KEY` | 48 hex chars | format OK |
+| `EXOTEL_API_TOKEN` | 48 hex chars | format OK |
+| `EXOTEL_HOST` | `api.exotel.com` | matches `*.exotel.com` |
+| `EXOTEL_CALLER_ID` | `08040270209` | from the supplied ExoNumbers screenshot (trial number) |
+| `EXOTEL_FLOW_ID` | `1430943` | from the supplied flow screenshot |
+
+The credentials were confirmed against the live API with a **read-only** request:
+`GET https://api.exotel.com/v1/Accounts/voice17.json` returned **HTTP 200**,
+`Type: Trial`, `Status: active`, `KycStatus: notstarted`.
+
+**No call has been placed.** Dialling needs the destination number and explicit
+approval. The account's `KycStatus: notstarted` may block outbound calls.
+
+## 14. Verification after these changes
+
+- `npm run build` clean.
+- `npm test` with `TEST_DATABASE_URL`/`TEST_MONGODB_URL`: **30/30 passed**
+  (27 before, plus 3 new Exotel host tests).
+- Server restarted with `SEED_DEMO_DATA=false`; `POST /api/runs` returns
+  `customers: 0`, `visits: 0`, `technicians: 0`, `waiting: 0`, `schedule: 0`.
+- Browser check of Overview and Schedule: no invented names, empty schedule
+  table, waiting list reads "No customers waiting."
+- `POST /api/scenarios/1/run` and `/6/run` now return
+  **400 "Select a booked visit"** — expected, because the scenarios act on visit
+  `V1`, which no longer exists.
+
+## 15. Consequence, stated plainly
+
+Removing the dataset removes the only data the application had. The eight
+assignment scenarios, the dashboard figures and `docs/scenario-results.json`
+all depend on it, so the demo no longer runs end to end. Restoring it is one
+value: `SEED_DEMO_DATA=true`. Replacing it with real records needs a real data
+source, which section 11 shows does not exist in this environment.
+
+## 16. Open items after session 2
+
+| Item | Waiting for |
+|---|---|
+| Real data (the only blocker with no path) | A booking/CRM API with base URL, auth and schema, or a CSV/JSON export of genuine records |
+| Exotel test call | The `+91` destination number (verified in the account, with consent) and an explicit go-ahead |
+| Exotel audio bridged to our agent | Unimplemented — `src/exotel.ts` only connects a call to an existing Exotel flow |
+| Public HTTPS URL | Neon `DATABASE_URL`, MongoDB Atlas `MONGODB_URL`, Render API key, GitHub token |
+| Hosted LangSmith traces | `LANGSMITH_API_KEY` |
+| Model-backed extraction | An Ollama instance or an eligible `GROQ_API_KEY` |
