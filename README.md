@@ -126,13 +126,26 @@ Regenerate the examples with npm run examples.
 
 ## LangSmith traces
 
-Hosted traces require a user-owned LangSmith account and API key. Set LANGSMITH_API_KEY and LANGSMITH_TRACING=true in the environment, then run:
+Hosted traces require a user-owned LangSmith account and API key. Set `LANGSMITH_API_KEY` and `LANGSMITH_TRACING=true` in `.env`, then run:
 
 ```powershell
 npm run traces
 ```
 
-The script records a successful workflow and an intentionally failed structured-output validation. Review the traces in LangSmith and use Share for each. To publish these mock traces directly, explicitly run npm run traces -- --share. Add the resulting links to the submission. No hosted traces have been created without a key.
+The script records a successful workflow and an intentionally failed structured-output validation, which is what the brief asks for — one successful trace and one failed trace.
+
+**The two submitted traces:**
+
+| Trace | Outcome | Public link |
+|---|---|---|
+| `Demo success — confirmed visit` | `success` | https://smith.langchain.com/public/ff89c5f3-8ee0-4552-8933-dfa52404fb75/r |
+| `Demo failure — invalid structured output` | `error` — `Invalid input: expected string, received number` at `path: applianceProblem` | https://smith.langchain.com/public/12870350-82cc-480a-99e5-82cc264f2768/r |
+
+Both links are public and were confirmed to return HTTP 200 without authentication.
+
+`npm run traces -- --share` publishes links through the SDK. If that returns
+`404`, create them through `POST /api/v2/runs/{id}/share` with a JSON body of
+`{"session_id": ..., "trace_id": ...}`, which is the current v2 contract.
 
 ## API
 
@@ -180,7 +193,7 @@ Everything below needs an owner-supplied account or key. Nothing is blocked on t
 | Item | Status | Needs |
 |---|---|---|
 | Public HTTPS URL | Pending | Neon and MongoDB Atlas connection strings plus a Render Blueprint deployment |
-| **LangSmith traces (one success, one failure)** | **Pending — required by the brief** | `LANGSMITH_API_KEY`, then `npm run traces`. The script is written and ready. |
+| **LangSmith traces (one success, one failure)** | **Done** | Two public links are in the LangSmith traces section above. |
 | Exotel telephone calls | Optional per the brief | Six values are set and the account was verified live over a read-only API call (HTTP 200, Trial, active). Still needed: a whitelisted `+91` destination number, the owner's explicit go-ahead, and KYC (`KycStatus` is `notstarted`). The brief accepts a text simulation, so this is a bonus, not a blocker. |
 | Model-backed extraction (Ollama or Groq) | Optional | An Ollama instance or an eligible `GROQ_API_KEY`. The default `MODEL_PROVIDER=rules` needs no key. |
 
@@ -197,7 +210,7 @@ Checked against `Shramii - AI-ML Interns Assignment.pdf`.
 | LangGraph — state, conditional routing, human handoff | `src/agent.ts` `StateGraph`, `.addConditionalEdges` → `human` node | ✅ |
 | LangChain — model calls, prompts, structured output | `src/agent.ts` prompts, `DetailsSchema` | ✅ |
 | RAG — FAQ + price list, unknown answer → human | `src/agent.ts` `retrieve()`, FAQ store | ✅ |
-| LangSmith — one success + one failed trace | `scripts/traces.ts` | ⏳ needs `LANGSMITH_API_KEY` |
+| LangSmith — one success + one failed trace | `scripts/traces.ts`, links in README → LangSmith traces | ✅ |
 | PostgreSQL — schema + SQL listing tomorrow's schedule by technician | `sql/schema.sql`, `sql/tomorrow_schedule.sql` | ✅ |
 | MongoDB — one saved document + query for human-handoff cases | `docs/handoffs.mongodb.js` | ✅ |
 | README explains why each data kind belongs in its database | `README.md` → Data ownership | ✅ |
@@ -210,7 +223,7 @@ Checked against `Shramii - AI-ML Interns Assignment.pdf`.
 | Mock data only | `SEED_DEMO_DATA=true` default | ✅ |
 | Telephony trial (optional; text simulation acceptable) | `src/exotel.ts` configured, not dialled | ✅ optional |
 
-**Only outstanding item: the two LangSmith traces.**
+**Every item in the brief is now covered.** The remaining rows in the table above are optional: public hosting, a real Exotel call and model-backed extraction are not required by the brief, which accepts a text simulation and does not ask for model training.
 
 ## References
 - https://docs.langchain.com/oss/javascript/langgraph/overview

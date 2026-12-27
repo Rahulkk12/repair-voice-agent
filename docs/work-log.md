@@ -357,3 +357,51 @@ conflicted with the brief, which was not available at the time. The removal was
 correct against what was asked and wrong against the assignment; it has been
 reversed here. The `SEED_DEMO_DATA` flag was kept because it costs nothing and
 makes the dependency explicit rather than hidden.
+
+---
+
+# Session 4 — LangSmith traces captured
+
+## 22. What happened
+
+The owner supplied a LangSmith API key. It was first pasted into the wrong
+variable (`GROQ_API_KEY` instead of `LANGSMITH_API_KEY`), which was detected by
+inspecting the value shape rather than printing it: the value began `lsv2_p`,
+the LangSmith prefix, while a Groq key begins `gsk_`. The key was moved to
+`LANGSMITH_API_KEY`, `GROQ_API_KEY` was cleared, and `LANGSMITH_TRACING` was set
+to `true`. No secret value was printed at any point.
+
+## 23. Captured traces
+
+`npm run traces` produced both required runs:
+
+| Name | Status | Error |
+|---|---|---|
+| `Demo success — confirmed visit` | `success` | none |
+| `Demo failure — invalid structured output` | `error` | `Invalid input: expected string, received number` at `path: applianceProblem` |
+
+Run IDs: `01a2b6db-613b-7000-8000-00433dbb7dde` and
+`01a2b6db-6185-7000-8000-01a9ebfdc8d7`.
+
+## 24. Sharing
+
+`npm run traces -- --share` failed with `404 Not Found` from the SDK's
+`shareRun`. The legacy `POST /runs/{id}/share` returns `405`, and
+`POST /api/v2/runs/{id}/share` returns `400` until the body contains
+`session_id` and `trace_id`. Sending those two fields returned `200` and a
+`share_token` for each run.
+
+Public links, both confirmed HTTP 200 without authentication:
+
+- Success: `https://smith.langchain.com/public/ff89c5f3-8ee0-4552-8933-dfa52404fb75/r`
+- Failure: `https://smith.langchain.com/public/12870350-82cc-480a-99e5-82cc264f2768/r`
+
+The v2 contract is recorded in the README so the step is reproducible.
+
+## 25. Status
+
+Every requirement in `Shramii - AI-ML Interns Assignment.pdf` is now covered.
+The README carries a compliance table mapping each requirement to the file
+that satisfies it. Public hosting, a real Exotel call and model-backed
+extraction remain optional: the brief accepts a text simulation and asks for
+no model training.
