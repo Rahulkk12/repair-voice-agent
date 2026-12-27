@@ -65,6 +65,24 @@ The browser can read replies aloud and may offer speech recognition. Recognition
 
 ## Data ownership
 
+### The workspace starts empty
+
+No records are seeded by default. A fresh run creates no customers, technicians,
+visits, waiting-list entries or schedule slots, so the dashboard and the
+schedule page show zero counts and an explicit empty state rather than invented
+people.
+
+Set `SEED_DEMO_DATA=true` in `.env` to load the assignment fixture instead.
+The test suite sets it for itself in `vitest.config.ts`, which is why the eight
+assignment scenarios and all tests still pass while the running application
+stays empty. The scenarios return `400 Select a booked visit` when no bookings
+exist, because there is nothing to confirm, cancel or reschedule.
+
+Real customer records are not loaded: no booking system, CRM or dataset export
+exists in this environment, and personal data requires a lawful basis and
+consent before it is stored. See `docs/work-log.md` section 11 for the check
+that was performed.
+
 The separate [booking operations workspace](docs/operations.md) supports
 persistent appointments and a browser voice guide. It is disabled by default
 and intended for local evaluation. The Exotel adapter can submit calls to an
@@ -97,6 +115,8 @@ npm test
 ```
 
 Tests cover the eight cases, bilingual extraction, clarification, known and unknown FAQ answers, cancellation, waiting-list promotion, reschedule conflicts, duplicate events, opt-out, concurrent allocation and document persistence.
+
+Those tests run against the assignment fixture with `SEED_DEMO_DATA=true`, which the test config sets for them. `docs/scenario-results.json` and the JSONL examples were produced the same way. Against an empty workspace the scenario endpoints return `400 Select a booked visit`.
 
 - [Actual scenario results](docs/scenario-results.json)
 - [Ten extraction examples](data/extraction-examples.jsonl)
@@ -153,7 +173,7 @@ Request and response shapes for the five `agent` actions are in [exotel-booking-
 
 ## Scope
 
-This is a hosted assignment product using fictional data. It does not place calls, connect to a real booking system or provide a live operator console. Real customer operations require a telephony provider, booking integration, operational ownership and applicable consent processes. Do not enter real customer details.
+This is a hosted assignment product. It does not connect to a real booking system or provide a live operator console. The workspace runs empty unless `SEED_DEMO_DATA=true` is set, so no invented customer records are shown by default. Real customer operations require a telephony provider, booking integration, operational ownership, a lawful basis for the personal data and applicable consent processes. Do not enter real customer details.
 
 ## Account-dependent items still pending
 
@@ -161,9 +181,10 @@ Everything below needs an owner-supplied account or key. Nothing is blocked on t
 
 | Item | Status | Needs |
 |---|---|---|
+| Real customer or booking data | **Blocked, no source exists** | A booking/CRM API (base URL, auth, schema) or a CSV/JSON export of genuine records. Checked in `docs/work-log.md` section 11: no such source is present in this environment. |
 | Public HTTPS URL | Pending | Neon and MongoDB Atlas connection strings plus a Render Blueprint deployment |
 | Hosted LangSmith traces (one success, one failure) | Pending | `LANGSMITH_API_KEY`, then `npm run traces` |
-| Exotel telephone calls | Out of scope for this release | Exotel account, provisioned flow and Voicebot. The adapter is code-complete and mock-tested only. No call has been placed. |
+| Exotel telephone calls | Configured, not dialled | Six values are set and the account was verified live over a read-only API call (HTTP 200, Trial, active). Still needed: a verified `+91` destination number, the owner's explicit go-ahead, and KYC (`KycStatus` is `notstarted`). The conversational audio bridge back to our agent is unimplemented, so a call would reach the flow's own voicebot. |
 | Model-backed extraction (Ollama or Groq) | Optional | An Ollama instance or an eligible `GROQ_API_KEY`. The default `MODEL_PROVIDER=rules` needs no key. |
 
 ## References
