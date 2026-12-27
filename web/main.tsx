@@ -58,6 +58,7 @@ function App(){
   const [selected,setSelected]=useState<number|null>(null);
   const [reviewVisits,setReviewVisits]=useState<Session[]>([]);
   const [voice,setVoice]=useState(false);
+  const [listening,setListening]=useState(false);
   const [lang,setLang]=useState("en-IN");
   const [ready,setReady]=useState(false);
   const [tech,setTech]=useState("all");
@@ -106,12 +107,49 @@ function App(){
     const r=await api<Result>("/runs/"+snapshot.id+"/sessions/"+session.id+"/events",{eventId:crypto.randomUUID(),input});update(r);setText("");
   });
   function listen(){
-    const w=window as any;const Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;
-    if(!Recognition){setError("Speech recognition is unavailable in this browser. Use text input.");return;}
-    const recognition=new Recognition();recognition.lang=lang;recognition.interimResults=false;
-    recognition.onresult=(e:any)=>setText(e.results[0][0].transcript);
-    recognition.onerror=()=>setError("Speech input could not be completed. You can still type your reply.");
-    recognition.start();
+    if(listening)return;
+    const w=window as any;
+    const Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;
+    if(!Recognition){setError("Speech recognition is not supported in this browser. Chrome or Edge work best — you can type your reply instead.");return;}
+    let settled=false;
+    let heard="";
+    let timer:any=null;
+    const finish=(msg?:string)=>{
+      if(settled)return;
+      settled=true;
+      if(timer)clearTimeout(timer);
+      setListening(false);
+      if(msg)setError(msg);
+    };
+    const recognition=new Recognition();
+    recognition.lang=lang;
+    recognition.interimResults=false;
+    recognition.maxAlternatives=1;
+    recognition.onstart=()=>{setError("");};
+    recognition.onresult=(e:any)=>{
+      heard=e?.results?.[0]?.[0]?.transcript||"";
+      if(heard)setText(heard);
+      finish(heard?undefined:"I could not hear that clearly. Please try again, or type your reply.");
+    };
+    recognition.onerror=(e:any)=>{
+      const code=e?.error;
+      if(code==="not-allowed"||code==="service-not-allowed")
+        finish("Microphone access was blocked. Allow the microphone for this site, then press Speak again — or type your reply.");
+      else if(code==="no-speech")
+        finish("No speech was detected. Please try again, or type your reply.");
+      else if(code==="audio-capture")
+        finish("No microphone was found. You can type your reply instead.");
+      else if(code==="aborted") finish();
+      else finish("Speech input could not be completed ("+(code||"unknown")+"). You can still type your reply.");
+    };
+    recognition.onend=()=>finish(heard?undefined:"I did not catch that. Please try again, or type your reply.");
+    setListening(true);
+    try{recognition.start();}catch{finish("Speech recognition could not start. Please try again, or type your reply.");return;}
+    // If the browser never answers (permission prompt ignored, no mic), stop waiting.
+    timer=setTimeout(()=>{
+      try{recognition.stop();}catch{}
+      finish("No response from the microphone. Check the microphone permission, or type your reply.");
+    },10000);
   }
   function navigate(p:Page){setPage(p);setError("");}
   const customer=(id:string)=>{const v=snapshot?.visits.find(x=>x.id===id);return snapshot?.customers.find(x=>x.id===v?.customerId)?.name||id};
@@ -156,7 +194,7 @@ function App(){
             <Badge value={session.status}/><div className="chat"><div className="bubble agent">{lang==="hi-IN"?"कल की विज़िट की पुष्टि के लिए 1, रद्द करने के लिए 2, समय बदलने के लिए 3 दबाएँ।":"Press 1 to confirm tomorrow’s visit, 2 to cancel, 3 to reschedule."}</div>
             {session.turns.map((t,i)=><React.Fragment key={i}><div className="bubble customer">{t.input.kind==="no_answer"?"No answer":t.input.value}</div><div className="bubble agent">{t.reply}</div></React.Fragment>)}</div>
             {session.status==="active"&&<><div className="keys">{["1","2","3","7"].map(k=><button key={k} disabled={busy} onClick={()=>void send({kind:"key",value:k})}>{k}</button>)}<button disabled={busy} onClick={()=>void send({kind:"no_answer",value:""})}>No answer</button></div>
-            <form onSubmit={e=>{e.preventDefault();if(text.trim())void send({kind:"text",value:text.trim()})}}><label>Customer reply<input value={text} onChange={e=>setText(e.target.value)} placeholder="Fictional problem; landmark; preferred time"/></label><div className="actions"><button className="primary" disabled={busy||!text.trim()}>Send reply</button><button type="button" className="outline" onClick={listen}><Icon name="mic" size={16}/> Speak</button></div></form></>}
+            <form onSubmit={e=>{e.preventDefault();if(text.trim())void send({kind:"text",value:text.trim()})}}><label>Customer reply<input value={text} onChange={e=>setText(e.target.value)} placeholder="Fictional problem; landmark; preferred time"/></label><div className="actions"><button className="primary" disabled={busy||!text.trim()}>Send reply</button><button type="button" className={"outline"+(listening?" listening":"")} disabled={listening||busy} onClick={listen}><Icon name="mic" size={16}/> {listening?"Listening…":"Speak"}</button></div></form></>}
           </>}
           </section></div>
           {result&&!selected&&<Inspector result={result}/>}
@@ -187,8 +225,20 @@ function Inspector({result}:{result:Result}){
   return <section className="panel inspector"><div className="section-head"><div><div className="eyebrow">RUN INSPECTOR</div><h2>Agent result</h2></div><Badge value={s.status}/></div>
     <div className="steps">{s.steps.map((x,i)=><span key={i}><b>{i+1}</b>{x}</span>)}</div>
     <p><strong>Decision reason</strong></p><p className="reason">{s.reason||"Awaiting input"}</p>
-    <div className="inspect-grid"><div><h3>Conversation</h3>{s.turns.map((t,i)=><div className="turn" key={i}><strong>{t.input.kind==="no_answer"?"No answer":t.input.value}</strong><p>{t.reply}</p></div>)}</div>
-    <div><h3>Extracted JSON</h3><pre>{JSON.stringify(s.details,null,2)}</pre></div></div>
+    <div className="inspect-grid">
+      <div><h3>Conversation</h3>{s.turns.length===0?<div className="empty">No turns recorded.</div>:s.turns.map((t,i)=><div className="turn" key={i}>
+        <div className="said"><span className="who">Customer</span>{t.input.kind==="no_answer"?"No answer":t.input.value||"—"}</div>
+        <div className="said from-agent"><span className="who">Agent</span>{t.reply}</div>
+      </div>)}</div>
+      <div><h3>Extracted JSON</h3>
+        <dl className="fields">
+          <div><dt>Appliance problem</dt><dd>{s.details.applianceProblem||"—"}</dd></div>
+          <div><dt>Landmark</dt><dd>{s.details.landmark||"—"}</dd></div>
+          <div><dt>Preferred slot</dt><dd>{s.details.preferredSlot||"—"}</dd></div>
+        </dl>
+        {!s.details.applianceProblem&&!s.details.landmark&&!s.details.preferredSlot&&<p className="hint">No details were collected. The customer responded before providing them.</p>}
+      </div>
+    </div>
   </section>
 }
 createRoot(document.getElementById("root")!).render(
