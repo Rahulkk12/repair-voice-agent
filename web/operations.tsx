@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import {speakText,micMessage,ensureMic,canRecognise} from "./speech";
 
 type Technician={id:string;name:string};
 type Booking={id:string;technicianId:string;visitDate:string;slot:string;appliance:string;status:string;confirmedAt:string|null};
@@ -35,13 +36,47 @@ export function Operations(){
     finally{setBusy(false);}
   }
   function speak(){
+    if(!canRecognise()){setMessage("Speech input is unavailable in this browser. You can type the appliance instead.");return;}
     const w=window as any, Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;
-    if(!Recognition){setMessage("Speech input is unavailable in this browser.");return;}
-    const recognition=new Recognition();
-    recognition.lang="en-IN";
-    recognition.onresult=(e:any)=>setAppliance(e.results[0][0].transcript);
-    recognition.onerror=()=>setMessage("Speech input failed. You can type the appliance instead.");
-    recognition.start();
+    setMessage("");
+    let settled=false;
+    let heard="";
+    let timer:any=null;
+    const finish=(msg?:string)=>{
+      if(settled)return;
+      settled=true;
+      if(timer)clearTimeout(timer);
+      if(msg)setMessage(msg);
+    };
+    const begin=()=>{
+      if(settled)return;
+      const recognition=new Recognition();
+      recognition.lang="en-IN";
+      recognition.interimResults=false;
+      recognition.maxAlternatives=1;
+      recognition.onstart=()=>{if(timer)clearTimeout(timer);timer=null;};
+      recognition.onresult=(e:any)=>{
+        heard=String(e?.results?.[0]?.[0]?.transcript||"").trim();
+        if(heard)setAppliance(heard);
+        finish(heard?undefined:"I could not hear that clearly. Please try again, or type the appliance.");
+      };
+      recognition.onerror=(e:any)=>{
+        const code=e?.error;
+        if(code==="not-allowed"||code==="service-not-allowed")
+          finish("Microphone access was blocked. Allow the microphone for this site, then try again — or type the appliance.");
+        else if(code==="no-speech") finish("No speech was detected. Please try again, or type the appliance.");
+        else if(code==="audio-capture") finish("No microphone was found. You can type the appliance instead.");
+        else if(code==="aborted") finish();
+        else finish("Speech input failed ("+(code||"unknown")+"). You can type the appliance instead.");
+      };
+      recognition.onend=()=>finish(heard?undefined:"I did not catch that. Please try again, or type the appliance.");
+      try{recognition.start();}catch{finish("Speech recognition could not start. You can type the appliance instead.");return;}
+      timer=setTimeout(()=>{
+        try{recognition.stop();}catch{}
+        finish("The browser's speech service did not respond. Check the microphone permission, try Chrome or Edge, or type the appliance.");
+      },15000);
+    };
+    ensureMic().then(begin).catch(e=>finish(micMessage(e&&e.name,"appliance")));
   }
   function promptVoice(step:NonNullable<typeof voiceStep>){
     const prompts={
@@ -52,33 +87,62 @@ export function Operations(){
       review:"Review the appointment on screen and save it when ready."
     };
     if("speechSynthesis" in window){
-      const speech=new SpeechSynthesisUtterance(prompts[step]);
-      speech.lang="en-IN";window.speechSynthesis.cancel();window.speechSynthesis.speak(speech);
+      window.speechSynthesis.cancel();
+      speakText(prompts[step],"en-IN");
     }
   }
   function listenStep(){
     if(!voiceStep||voiceStep==="review")return;
+    if(!canRecognise()){setVoiceError("Speech recognition is unavailable in this browser. Use the booking form.");return;}
     const w=window as any,Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;
-    if(!Recognition){setVoiceError("Speech recognition is unavailable. Use the booking form.");return;}
-    const recognition=new Recognition();recognition.lang="en-IN";recognition.interimResults=false;
-    recognition.onresult=(e:any)=>{
-      const answer=String(e.results[0][0].transcript).trim().toLowerCase();
-      let next:NonNullable<typeof voiceStep>|null=null;
-      if(voiceStep==="technician"){
-        const match=data?.technicians.find(t=>answer.includes(t.name.toLowerCase()));
-        if(match){setTech(match.id);next="date";}
-      }else if(voiceStep==="date"){
-        const match=answer.match(/\d{4}-\d{2}-\d{2}/);
-        if(match){setDate(match[0]);next="time";}
-      }else if(voiceStep==="time"){
-        const index=[/\b(9|nine)\b/,/\b(11|eleven)\b/,/\b(2|two|14)\b/,/\b(4|four|16)\b/].findIndex(r=>r.test(answer));
-        if(index>=0){setSlot(times[index]);next="appliance";}
-      }else if(voiceStep==="appliance"&&answer){setAppliance(answer);next="review";}
-      if(next){setVoiceError("");setVoiceStep(next);promptVoice(next);}
-      else setVoiceError("That answer could not be matched. Try again or use the form.");
+    setVoiceError("");
+    let settled=false;
+    let heard="";
+    let timer:any=null;
+    const finish=(msg?:string)=>{
+      if(settled)return;
+      settled=true;
+      if(timer)clearTimeout(timer);
+      if(msg)setVoiceError(msg);
     };
-    recognition.onerror=()=>setVoiceError("Speech input failed. You can use the form instead.");
-    recognition.start();
+    const begin=()=>{
+      if(settled)return;
+      const recognition=new Recognition();recognition.lang="en-IN";recognition.interimResults=false;recognition.maxAlternatives=1;
+      recognition.onstart=()=>{if(timer)clearTimeout(timer);timer=null;};
+      recognition.onresult=(e:any)=>{
+        heard=String(e?.results?.[0]?.[0]?.transcript||"").trim();
+        const answer=heard.toLowerCase();
+        let next:NonNullable<typeof voiceStep>|null=null;
+        if(voiceStep==="technician"){
+          const match=data?.technicians.find(t=>answer.includes(t.name.toLowerCase()));
+          if(match){setTech(match.id);next="date";}
+        }else if(voiceStep==="date"){
+          const match=answer.match(/\d{4}-\d{2}-\d{2}/);
+          if(match){setDate(match[0]);next="time";}
+        }else if(voiceStep==="time"){
+          const index=[/\b(9|nine)\b/,/\b(11|eleven)\b/,/\b(2|two|14)\b/,/\b(4|four|16)\b/].findIndex(r=>r.test(answer));
+          if(index>=0){setSlot(times[index]);next="appliance";}
+        }else if(voiceStep==="appliance"&&answer){setAppliance(answer);next="review";}
+        if(next){setVoiceError("");setVoiceStep(next);promptVoice(next);finish();}
+        else finish("That answer could not be matched. Try again or use the form.");
+      };
+      recognition.onerror=(e:any)=>{
+        const code=e?.error;
+        if(code==="not-allowed"||code==="service-not-allowed")
+          finish("Microphone access was blocked. Allow the microphone for this site, then try again — or use the booking form.");
+        else if(code==="no-speech") finish("No speech was detected. Please try again, or use the booking form.");
+        else if(code==="audio-capture") finish("No microphone was found. You can use the booking form instead.");
+        else if(code==="aborted") finish();
+        else finish("Speech input failed ("+(code||"unknown")+"). You can use the booking form instead.");
+      };
+      recognition.onend=()=>finish(heard?undefined:"I did not catch that. Please try again, or use the booking form.");
+      try{recognition.start();}catch{finish("Speech recognition could not start. You can use the booking form instead.");return;}
+      timer=setTimeout(()=>{
+        try{recognition.stop();}catch{}
+        finish("The browser's speech service did not respond. Check the microphone permission, try Chrome or Edge, or use the booking form.");
+      },15000);
+    };
+    ensureMic().then(begin).catch(e=>finish(micMessage(e&&e.name)));
   }
   return <main style={{maxWidth:1050,margin:"0 auto",padding:32}}>
     <div className="eyebrow">REPAIR DESK</div><h1>Booking operations</h1>

@@ -1,6 +1,7 @@
 import React, {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Operations} from "./operations";
+import {speakText,micMessage,ensureMic,canRecognise} from "./speech";
 import "./style.css";
 
 type Customer={id:string;name:string;language:string;optedOut:boolean};
@@ -97,20 +98,25 @@ function App(){
   }finally{setBusy(false)}};
   function update(r:Result){setSnapshot(r.snapshot);setResult(r);if(!r.snapshot.schedule.some(b=>b.visitId===visit))setVisit(r.snapshot.schedule[0]?.visitId||"");setSession(r.session);
     if(r.session.status==="handoff")setReviewVisits(old=>[...old.filter(x=>x.id!==r.session.id),r.session]);
-    if(voice&&"speechSynthesis" in window){const u=new SpeechSynthesisUtterance(r.session.reply);u.lang=lang;window.speechSynthesis.speak(u);}
+    if(voice)speak(r.session.reply);
   }
   const scenario=(id:number)=>run(async()=>{const r=await api<Result>("/scenarios/"+id+"/run",{});setReviewVisits([]);setSelected(id);update(r);});
   const start=()=>run(async()=>{if(!snapshot)return;const s=await api<Session>("/runs/"+snapshot.id+"/sessions",{visitId:visit,language:lang==="hi-IN"?"hi":"en"});setSession(s);setResult(null);setSelected(null);
-    if(voice&&"speechSynthesis" in window){const u=new SpeechSynthesisUtterance(s.reply);u.lang=lang;window.speechSynthesis.speak(u);}
+    if(voice)speak(s.reply);
   });
   const send=(input:Input)=>run(async()=>{if(!snapshot||!session)return;
     const r=await api<Result>("/runs/"+snapshot.id+"/sessions/"+session.id+"/events",{eventId:crypto.randomUUID(),input});update(r);setText("");
   });
+  const speak=(text:string)=>speakText(text,lang);
   function listen(){
     if(listening)return;
     const w=window as any;
     const Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;
-    if(!Recognition){setError("Speech recognition is not supported in this browser. Chrome or Edge work best — you can type your reply instead.");return;}
+    if(!Recognition||!canRecognise()){setError("Speech recognition is not supported in this browser. Chrome or Edge work best — you can type your reply instead.");return;}
+    // Clear any message left over from an earlier attempt so the panel is honest
+    // about what is happening right now.
+    setError("");
+    setListening(true);
     let settled=false;
     let heard="";
     let timer:any=null;
@@ -121,35 +127,47 @@ function App(){
       setListening(false);
       if(msg)setError(msg);
     };
-    const recognition=new Recognition();
-    recognition.lang=lang;
-    recognition.interimResults=false;
-    recognition.maxAlternatives=1;
-    recognition.onstart=()=>{setError("");};
-    recognition.onresult=(e:any)=>{
-      heard=e?.results?.[0]?.[0]?.transcript||"";
-      if(heard)setText(heard);
-      finish(heard?undefined:"I could not hear that clearly. Please try again, or type your reply.");
+    const begin=()=>{
+      if(settled)return;
+      const recognition=new Recognition();
+      recognition.lang=lang;
+      recognition.interimResults=false;
+      recognition.maxAlternatives=1;
+      recognition.onstart=()=>{
+        // Already listening: stop counting down and let the browser itself
+        // report "no speech" if nobody says anything.
+        if(timer)clearTimeout(timer);
+        timer=null;
+        setError("");
+      };
+      recognition.onresult=(e:any)=>{
+        heard=e?.results?.[0]?.[0]?.transcript||"";
+        if(heard)setText(heard);
+        finish(heard?undefined:"I could not hear that clearly. Please try again, or type your reply.");
+      };
+      recognition.onerror=(e:any)=>{
+        const code=e?.error;
+        if(code==="not-allowed"||code==="service-not-allowed")
+          finish("Microphone access was blocked. Allow the microphone for this site, then press Speak again — or type your reply.");
+        else if(code==="no-speech")
+          finish("No speech was detected. Nothing was captured — please try again, or type your reply.");
+        else if(code==="audio-capture")
+          finish("No microphone was found. You can type your reply instead.");
+        else if(code==="aborted") finish();
+        else finish("Speech input could not be completed ("+(code||"unknown")+"). You can still type your reply.");
+      };
+      recognition.onend=()=>finish(heard?undefined:"I did not catch that. Please try again, or type your reply.");
+      try{recognition.start();}catch{finish("Speech recognition could not start. Please try again, or type your reply.");return;}
+      // Guards only the "never started" case (permission prompt left pending, or
+      // the browser's speech service unavailable). Cleared as soon as onstart fires.
+      timer=setTimeout(()=>{
+        try{recognition.stop();}catch{}
+        finish("The browser's speech service did not respond. Check the microphone permission, try Chrome or Edge, or type your reply.");
+      },15000);
     };
-    recognition.onerror=(e:any)=>{
-      const code=e?.error;
-      if(code==="not-allowed"||code==="service-not-allowed")
-        finish("Microphone access was blocked. Allow the microphone for this site, then press Speak again — or type your reply.");
-      else if(code==="no-speech")
-        finish("No speech was detected. Please try again, or type your reply.");
-      else if(code==="audio-capture")
-        finish("No microphone was found. You can type your reply instead.");
-      else if(code==="aborted") finish();
-      else finish("Speech input could not be completed ("+(code||"unknown")+"). You can still type your reply.");
-    };
-    recognition.onend=()=>finish(heard?undefined:"I did not catch that. Please try again, or type your reply.");
-    setListening(true);
-    try{recognition.start();}catch{finish("Speech recognition could not start. Please try again, or type your reply.");return;}
-    // If the browser never answers (permission prompt ignored, no mic), stop waiting.
-    timer=setTimeout(()=>{
-      try{recognition.stop();}catch{}
-      finish("No response from the microphone. Check the microphone permission, or type your reply.");
-    },10000);
+    // Confirm the microphone actually opens first, so a blocked or missing mic is
+    // reported immediately instead of hanging behind a silent recognition session.
+    ensureMic().then(begin).catch((e:any)=>finish(micMessage(e&&e.name,"reply")));
   }
   function navigate(p:Page){setPage(p);setError("");}
   const customer=(id:string)=>{const v=snapshot?.visits.find(x=>x.id===id);return snapshot?.customers.find(x=>x.id===v?.customerId)?.name||id};
